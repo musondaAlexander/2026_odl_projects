@@ -6,7 +6,7 @@ import { asyncHandler, httpError } from '../middleware/error.js'
 import { sign } from '../middleware/auth.js'
 import { recordInteraction } from '../services/interactions.js'
 import { paymentGateway } from '../services/paymentGateway.js'
-import { logImpressions, topNForProduct } from '../services/recommendations.js'
+import { logImpressions, topNForProduct, topNForUser } from '../services/recommendations.js'
 
 const pubUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role })
 
@@ -44,14 +44,31 @@ export const getProduct = asyncHandler(async (req, res) => {
 export const productRecommendations = asyncHandler(async (req, res) => {
   const variant = req.query.variant === 'baseline' ? 'baseline' : 'personalised'
   const recs = await topNForProduct(Number(req.params.id), 5, variant)
-  await logImpressions(Number(req.params.id), recs, variant)
+  await logImpressions(Number(req.params.id), recs, variant, 'pdp')
   res.json({ variant, recommendations: recs })
 })
 
+// "Recommended for you" — per-user personalised strip (LightGCN), with a
+// popularity baseline for guests, cold-start users, and the A/B 'baseline' arm.
+export const forYouRecommendations = asyncHandler(async (req, res) => {
+  const variant = req.query.variant === 'baseline' ? 'baseline' : 'personalised'
+  const recs = await topNForUser(req.user?.id, 8, variant)
+  await logImpressions(null, recs, variant, 'home')
+  res.json({ variant, recommendations: recs })
+})
+
+// Mark a recommendation click. Scoped to the single most-recent matching
+// impression (by recommendedId + surface + variant) so one click flips one row
+// — not every historical impression of that product.
 export const trackRecClick = asyncHandler(async (req, res) => {
-  await RecEvent.update({ clicked: true },
-    { where: { productId: req.body.productId, recommendedId: req.body.recommendedId } })
-  res.json({ ok: true })
+  const { recommendedId, source, variant } = req.body
+  if (!recommendedId) return res.json({ ok: false })
+  const where = { recommendedId, clicked: false }
+  if (source) where.source = source
+  if (variant) where.variant = variant
+  const ev = await RecEvent.findOne({ where, order: [['createdAt', 'DESC']] })
+  if (ev) { ev.clicked = true; await ev.save() }
+  res.json({ ok: Boolean(ev) })
 })
 
 // ---- Cart ----

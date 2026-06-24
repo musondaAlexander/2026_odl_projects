@@ -6,6 +6,17 @@ api.interceptors.request.use((c) => {
   if (t) c.headers.Authorization = `Bearer ${t}`
   return c
 })
+// On 401 (e.g. an expired 24h JWT) clear the stale session so the UI reflects
+// logged-out state instead of showing a dead session as signed-in.
+api.interceptors.response.use(
+  (r) => r,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('shop.token'); localStorage.removeItem('shop.user')
+    }
+    return Promise.reject(err)
+  },
+)
 export const auth = {
   async login(email, password) {
     const { data } = await api.post('/auth/login', { email, password })

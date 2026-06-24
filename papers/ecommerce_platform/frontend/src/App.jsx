@@ -21,7 +21,10 @@ function Nav({ cartCount }) {
 
 export default function App() {
   const [cartCount, setCartCount] = useState(0)
-  const refreshCart = async () => { if (auth.user()) { const { data } = await api.get('/cart'); setCartCount(data.items.length) } }
+  const refreshCart = async () => {
+    if (!auth.user()) return
+    try { const { data } = await api.get('/cart'); setCartCount(data.items.length) } catch { /* stale/expired session */ }
+  }
   useEffect(() => { refreshCart() }, [])
   return (
     <>
@@ -40,10 +43,33 @@ export default function App() {
 
 function Catalog() {
   const [products, setProducts] = useState([]); const [q, setQ] = useState('')
+  const [forYou, setForYou] = useState([])
   useEffect(() => { api.get('/products', { params: { q } }).then((r) => setProducts(r.data.products)) }, [q])
+  // Personalised LightGCN strip — only for signed-in shoppers, only on the
+  // unfiltered home view.
+  useEffect(() => {
+    if (auth.user() && !q) {
+      api.get('/recommendations/for-you').then((r) => setForYou(r.data.recommendations)).catch(() => {})
+    } else { setForYou([]) }
+  }, [q])
   return (
     <div className="container">
       <input placeholder="Search products…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360 }} />
+      {forYou.length > 0 && (
+        <>
+          <h2>Recommended for you</h2>
+          <div className="grid">
+            {forYou.map((p) => (
+              <a key={p.id} className="card product" href={`/product/${p.id}`}
+                 onClick={() => api.post('/recommendations/click', { recommendedId: p.id, source: 'home', variant: 'personalised' })}>
+                <span className="badge">{p.category}</span>
+                <h2>{p.title}</h2>
+                <div className="price">K{p.price}</div>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
       <div className="grid">
         {products.map((p) => (
           <a key={p.id} className="card product" href={`/product/${p.id}`}>
@@ -82,7 +108,7 @@ function ProductDetail({ onCart }) {
       <h2>Customers Also Bought</h2>
       <div className="grid">
         {recs.map((p) => (
-          <a key={p.id} className="card product" href={`/product/${p.id}`} onClick={() => api.post('/recommendations/click', { productId: Number(id), recommendedId: p.id })}>
+          <a key={p.id} className="card product" href={`/product/${p.id}`} onClick={() => api.post('/recommendations/click', { productId: Number(id), recommendedId: p.id, source: 'pdp', variant: 'personalised' })}>
             <h2>{p.title}</h2><div className="price">K{p.price}</div>
           </a>
         ))}

@@ -45,7 +45,7 @@ async function seed() {
     }
   }
   console.log('Seed complete. Logins (password123): admin@shop.zm / c1@shop.zm … c8@shop.zm')
-  console.log('Now run the CF pipeline:  python ../recsys/build_similarity.py')
+  console.log('Now train the LightGCN recommender:  python ../recsys/build_recommendations.py')
   process.exit(0)
 }
 seed().catch((e) => { console.error(e); process.exit(1) })
