@@ -1,5 +1,8 @@
-pandas==2.2.2
-numpy==1.26.4
-scikit-learn==1.4.2
-SQLAlchemy==2.0.30
-PyMySQL==1.1.1
+# LightGCN recommendation pipeline (graph neural collaborative filtering).
+# Pure NumPy model — no deep-learning framework required.
+numpy>=1.26
+pandas>=2.2
+SQLAlchemy>=2.0
+PyMySQL==1.1.1      # MySQL driver (production). Dev/sqlite path uses the stdlib.
+# Dev/test only:
+pytest>=8.0

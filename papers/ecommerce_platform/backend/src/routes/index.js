@@ -13,6 +13,7 @@ r.post('/auth/login', shop.login)
 r.get('/products', shop.listProducts)
 r.get('/products/:id', optionalAuth, shop.getProduct)
 r.get('/products/:id/recommendations', optionalAuth, shop.productRecommendations)
+r.get('/recommendations/for-you', optionalAuth, shop.forYouRecommendations)
 r.post('/recommendations/click', optionalAuth, shop.trackRecClick)
 
 // Cart + checkout (customers)

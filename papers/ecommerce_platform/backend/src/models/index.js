@@ -38,19 +38,31 @@ export const Interaction = sequelize.define('Interaction', {
   type: { type: DataTypes.ENUM('view', 'add_to_cart', 'purchase'), allowNull: false },
 })
 
-// Precomputed item-to-item similarities (top-N per product) from the CF job.
+// Precomputed item-to-item similarities (top-N per product) from the LightGCN
+// pipeline — cosine over learned item embeddings. Powers "Customers Also Bought".
 export const ItemSimilarity = sequelize.define('ItemSimilarity', {
   productId: { type: DataTypes.INTEGER, allowNull: false },
   similarProductId: { type: DataTypes.INTEGER, allowNull: false },
   score: { type: DataTypes.FLOAT, allowNull: false },
   rank: { type: DataTypes.INTEGER },
-}, { timestamps: false }) // written by the Python CF pipeline
+}, { timestamps: false }) // written by the Python LightGCN pipeline
+
+// Precomputed per-user personalised recommendations (top-N per user) from the
+// LightGCN pipeline — ŷ = e_u · e_i over learned embeddings, seen items masked.
+// Powers the "Recommended for you" strip.
+export const UserRecommendation = sequelize.define('UserRecommendation', {
+  userId: { type: DataTypes.INTEGER, allowNull: false },
+  productId: { type: DataTypes.INTEGER, allowNull: false },
+  score: { type: DataTypes.FLOAT, allowNull: false },
+  rank: { type: DataTypes.INTEGER },
+}, { timestamps: false }) // written by the Python LightGCN pipeline
 
 // Recommendation impressions/clicks for CTR analytics + A/B evaluation.
 export const RecEvent = sequelize.define('RecEvent', {
-  productId: { type: DataTypes.INTEGER },          // page where rec was shown
+  productId: { type: DataTypes.INTEGER },          // source product page (null for the home strip)
   recommendedId: { type: DataTypes.INTEGER },
   variant: { type: DataTypes.ENUM('personalised', 'baseline'), defaultValue: 'personalised' },
+  source: { type: DataTypes.ENUM('pdp', 'home'), defaultValue: 'pdp' }, // which surface showed it
   clicked: { type: DataTypes.BOOLEAN, defaultValue: false },
 })
 
